@@ -476,11 +476,21 @@ class IrisWebHooksInterface(IrisModuleInterface):
                 # Handle templated strings
                 result[key] = self.replace_template_placeholders(value, data)
 
-            # handle nested values
+            # handle nested dicts
             elif isinstance(value, dict):
                 result[key] = self.map_request_content(value, data)
 
-            else:
+            # handle nested lists
+            elif isinstance(value, list):
+                result[key] = [
+                    self.map_request_content(item, data) if isinstance(item, dict)
+                    else self.replace_template_placeholders(item, data) if isinstance(item, str) and '${{' in item
+                    else item
+                    for item in value
+                ]
+
+            # handle string paths like "field.subfield"
+            elif isinstance(value, str):
                 keys = value.split('.')
 
                 if isinstance(data.get(keys[0]), list):
@@ -497,6 +507,10 @@ class IrisWebHooksInterface(IrisModuleInterface):
                 else:
                     nested_value = self.get_nested(data, keys)
                     result[key] = nested_value if nested_value is not None else ""
+
+            # pass through other types as-is
+            else:
+                result[key] = value
 
         return result
 
